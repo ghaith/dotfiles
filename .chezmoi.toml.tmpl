@@ -1,7 +1,7 @@
 {{- /* Checks if running interactively, which is not the case for GitHub Codespaces */ -}}
 {{- $ci := stdinIsATTY -}}
 {{- $type := "server" -}}
-{{- if (env "REMOTE_CONTAINERS") }}
+{{- if or (env "REMOTE_CONTAINERS") (stat "/.dockerenv") (stat "/run/.containerenv") }}
 {{-   $type = "devcontainer" -}}
 {{- else if $ci }}
 {{-   $type = promptStringOnce . "type" "Machine type (desktop/server/devcontainer)" -}}

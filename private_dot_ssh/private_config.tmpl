@@ -2,6 +2,11 @@
 # read first and therefore wins.
 Include ~/.ssh/config.local
 
+# Agents (~/.config/fish/conf.d/vault.fish) only use keys from their own agent,
+# not the key files in ~/.ssh.
+Match exec "test -n \"$AGENT_SESSION\""
+    IdentityFile none
+
 # Which key to offer to which host, from ~/.config/chezmoi/ssh-hosts.json
 # (machine-local, see the README). IdentityFile names a public key; the agent
 # holds the private one. Keys without a ~/.ssh/keys/<name>.pub are skipped.

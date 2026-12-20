@@ -19,15 +19,13 @@ end
 set -gx VISUAL $EDITOR
 
 # The user ssh-agent (ssh-agent.service), else whatever the session provides.
-if set -q XDG_RUNTIME_DIR; and test -S $XDG_RUNTIME_DIR/ssh-agent.socket
+# Agents keep their own (AGENT_SESSION, see conf.d/vault.fish).
+if not set -q AGENT_SESSION; and set -q XDG_RUNTIME_DIR; and test -S $XDG_RUNTIME_DIR/ssh-agent.socket
     set -gx SSH_AUTH_SOCK $XDG_RUNTIME_DIR/ssh-agent.socket
 end
 # Ask on the terminal, not in a desktop dialog that is invisible over ssh.
 set -e SSH_ASKPASS
 set -e SSH_ASKPASS_REQUIRE
-
-# Keep the Proton Pass CLI session key in the keyring, so it survives reboots.
-set -gx PROTON_PASS_LINUX_KEYRING dbus
 
 if command -q podman; and not command -q docker
     set -gx DOCKER_HOST unix://(set -q XDG_RUNTIME_DIR; and echo $XDG_RUNTIME_DIR; or echo /run/user/(id -u))/podman/podman.sock

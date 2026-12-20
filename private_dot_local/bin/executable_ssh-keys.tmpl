@@ -9,10 +9,17 @@ set -uo pipefail
 vault={{ .vault | squote }}
 proton_vaults=({{ range .sshVaults }}{{ . | squote }} {{ end }})
 
+if [ -n "${AGENT_SESSION:-}" ]; then
+    echo "ssh-keys: these are the user's keys, not for agents" >&2
+    exit 1
+fi
+
 # systemd user units do not see the shell's PATH.
 PATH="$HOME/.local/bin:$PATH"
 export SSH_AUTH_SOCK="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/ssh-agent.socket"
 export PROTON_PASS_LINUX_KEYRING=dbus
+# Always your own session, whatever this shell was used for before.
+unset PROTON_PASS_SESSION_DIR PROTON_PASS_KEY_PROVIDER PROTON_PASS_PERSONAL_ACCESS_TOKEN
 
 # ssh-add runs this script as its askpass program, see load_local.
 if [ -n "${SSH_KEYS_ASKPASS_FOR:-}" ]; then

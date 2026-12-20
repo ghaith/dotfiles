@@ -13,13 +13,16 @@ if command -v nvim >/dev/null; then EDITOR="nvim"; else EDITOR="vi"; fi
 export EDITOR VISUAL="$EDITOR"
 
 # The user ssh-agent (ssh-agent.service), else whatever the session provides.
-if [ -S "${XDG_RUNTIME_DIR:-}/ssh-agent.socket" ]; then
+# Agents keep their own (AGENT_SESSION, see ~/.config/fish/conf.d/vault.fish).
+if [ -z "${AGENT_SESSION:-}" ] && [ -S "${XDG_RUNTIME_DIR:-}/ssh-agent.socket" ]; then
     export SSH_AUTH_SOCK="$XDG_RUNTIME_DIR/ssh-agent.socket"
 fi
 # Ask on the terminal, not in a desktop dialog that is invisible over ssh.
 unset SSH_ASKPASS SSH_ASKPASS_REQUIRE
+{{- if eq .vault "proton" }}
 # Keep the Proton Pass CLI session key in the keyring, so it survives reboots.
-export PROTON_PASS_LINUX_KEYRING=dbus
+[ -n "${AGENT_SESSION:-}" ] || export PROTON_PASS_LINUX_KEYRING=dbus
+{{- end }}
 
 [[ $- == *i* ]] || return 0
 

@@ -39,6 +39,13 @@ scripts/**
 .config/systemd/user/ssh-keys.service
 .config/systemd/user/graphical-session.target.wants
 .config/systemd/user/graphical-session.target.wants/**
+.config/fish/conf.d/vault.fish
+{{ end }}
+# Nothing about Proton Pass reaches a machine that does not use it.
+{{ if or (not (hasKey . "vault")) (ne .vault "proton") }}
+.config/environment.d/proton-pass.conf
+.claude/skills/agent-secrets
+.claude/skills/agent-secrets/**
 {{ end }}
 
 # ─── Windows: config-only allowlist ───────────────────────────────────
