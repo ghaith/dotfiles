@@ -3,3 +3,6 @@
 
 # Conflicted with environment.d/ssh.conf over SSH_AUTH_SOCK.
 .config/environment.d/keyring.conf
+
+# GPG, pass and GCM were replaced by the keyring (~/.local/bin/unlock).
+.gnupg/gpg-agent.conf

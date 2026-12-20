@@ -26,6 +26,9 @@ end
 set -e SSH_ASKPASS
 set -e SSH_ASKPASS_REQUIRE
 
+# Keep the Proton Pass CLI session key in the keyring, so it survives reboots.
+set -gx PROTON_PASS_LINUX_KEYRING dbus
+
 if command -q podman; and not command -q docker
     set -gx DOCKER_HOST unix://(set -q XDG_RUNTIME_DIR; and echo $XDG_RUNTIME_DIR; or echo /run/user/(id -u))/podman/podman.sock
 end
@@ -33,7 +36,6 @@ end
 status is-interactive; or exit
 
 # ── Interactive ──────────────────────────────────────────────────────
-set -gx GPG_TTY (tty)
 set -g fish_key_bindings fish_vi_key_bindings
 
 alias vim nvim
@@ -60,6 +62,11 @@ function __dotfiles_load_env --on-variable PWD
         test (count $kv) -eq 2; or continue
         set -gx $kv[1] (string trim -c '"\'' -- $kv[2])
     end
+end
+
+# sbx reads its login from the keyring, whose own prompt only shows on the desktop.
+function sbx --wraps sbx
+    unlock --auto; and command sbx $argv
 end
 
 function pdfcompress --description 'Shrink a PDF with Ghostscript'

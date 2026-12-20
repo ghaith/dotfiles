@@ -1,0 +1,154 @@
+#!/usr/bin/env python3
+"""Unlock the login keyring from any terminal (desktop, ssh, tmux).
+
+  unlock          unlock the keyring, asking for its password if it is locked
+  unlock --auto   same, but succeed silently on machines without gnome-keyring
+  unlock --check  only report the state; exit 1 unless it is unlocked
+
+Applications use the desktop-neutral Secret Service API, so this is the only
+script tied to gnome-keyring. A desktop login unlocks the keyring through PAM;
+an ssh login with a key has no password to hand over, so run this instead.
+
+The password goes to the daemon's control socket, as pam_gnome_keyring does.
+`gnome-keyring-daemon --unlock` does not unlock a daemon that already runs.
+"""
+
+import getpass
+import json
+import os
+import shutil
+import socket
+import struct
+import subprocess
+import sys
+from pathlib import Path
+
+SERVICE = "org.freedesktop.secrets"
+ROOT = "/org/freedesktop/secrets"
+LOGIN = f"{ROOT}/collection/login"
+OP_UNLOCK = 1
+RESULTS = {0: "ok", 1: "denied", 2: "failed", 3: "no daemon"}
+ATTEMPTS = 3
+
+
+class KeyringError(Exception):
+    """A problem to show to the user without a traceback."""
+
+
+def busctl(*args):
+    """Return the data of a busctl call, or None if the call fails."""
+    cmd = ["busctl", "--user", "--auto-start=no", "--json=short", *args]
+    proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
+    return json.loads(proc.stdout)["data"] if proc.returncode == 0 else None
+
+
+def provider():
+    """Return the process name behind the Secret Service, or None."""
+    data = busctl("call", "org.freedesktop.DBus", "/org/freedesktop/DBus",
+                  "org.freedesktop.DBus", "GetConnectionUnixProcessID", "s", SERVICE)
+    if data is None:
+        return None
+    return Path(f"/proc/{data[0]}/comm").read_text(encoding="utf-8").strip()
+
+
+def ensure_daemon():
+    if provider() is None:
+        subprocess.run(["systemctl", "--user", "start", "gnome-keyring-daemon.service"],
+                       check=False)
+        # Starting the unit does not wait for the bus name.
+        subprocess.run(["busctl", "--user", "--timeout=5", "call", SERVICE, ROOT,
+                        "org.freedesktop.DBus.Peer", "Ping"],
+                       capture_output=True, check=False)
+    name = provider()
+    if name is None:
+        raise KeyringError("no keyring is running and gnome-keyring did not start")
+    if not name.startswith("gnome-keyring"):
+        raise KeyringError(f"the Secret Service is provided by {name}, not gnome-keyring")
+
+
+def has_login_keyring():
+    collections = busctl("get-property", SERVICE, ROOT,
+                         "org.freedesktop.Secret.Service", "Collections")
+    if collections is None:
+        raise KeyringError("cannot list keyrings")
+    return LOGIN in collections
+
+
+def is_locked():
+    locked = busctl("get-property", SERVICE, LOGIN,
+                    "org.freedesktop.Secret.Collection", "Locked")
+    if locked is None:
+        raise KeyringError("cannot read the state of the login keyring")
+    return locked
+
+
+def send_unlock(password):
+    """Send the password to the control socket and return the result name."""
+    runtime = os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")
+    secret = password.encode()
+    body = struct.pack(">II", OP_UNLOCK, len(secret)) + secret
+    reply = b""
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as sock:
+        sock.settimeout(10)
+        sock.connect(f"{runtime}/keyring/control")
+        sock.sendall(b"\0")  # the daemon reads our credentials off this byte
+        sock.sendall(struct.pack(">I", len(body) + 4) + body)
+        while len(reply) < 8:
+            chunk = sock.recv(8 - len(reply))
+            if not chunk:
+                raise KeyringError("gnome-keyring closed the connection")
+            reply += chunk
+    return RESULTS.get(struct.unpack(">II", reply)[1], "unknown reply")
+
+
+def unlock():
+    if not sys.stdin.isatty():
+        raise KeyringError("the keyring is locked; run `unlock` in a terminal")
+    for _ in range(ATTEMPTS):
+        result = send_unlock(getpass.getpass("Keyring password: "))
+        if result == "ok":
+            if is_locked():
+                raise KeyringError("the keyring is still locked after unlocking")
+            return
+        if result != "denied":
+            raise KeyringError(f"gnome-keyring replied: {result}")
+        print("Wrong password.", file=sys.stderr)
+    raise KeyringError("giving up")
+
+
+def main():
+    args = sys.argv[1:]
+    if args in (["-h"], ["--help"]):
+        print(__doc__.strip())
+        return 0
+    if args not in ([], ["--auto"], ["--check"]):
+        print("usage: unlock [--auto | --check]", file=sys.stderr)
+        return 2
+    if args == ["--auto"] and not (shutil.which("gnome-keyring-daemon")
+                                   and shutil.which("busctl")):
+        return 0
+
+    ensure_daemon()
+    if not has_login_keyring():
+        # Unlocking would create it with whatever was typed, typos included.
+        raise KeyringError("there is no login keyring yet; log in to the desktop once")
+    locked = is_locked()
+    if args == ["--check"]:
+        print("locked" if locked else "unlocked")
+        return int(locked)
+    if locked:
+        unlock()
+    if not args:
+        print("Keyring unlocked.")
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except (KeyringError, OSError) as err:
+        print(f"unlock: {err}", file=sys.stderr)
+        sys.exit(1)
+    except (KeyboardInterrupt, EOFError):
+        print(file=sys.stderr)
+        sys.exit(130)

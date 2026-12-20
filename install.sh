@@ -44,7 +44,8 @@ install_arch() {
     chezmoi git neovim curl bat eza starship zsh fish helix zellij alacritty \
     python-pynvim nerd-fonts ripgrep fzf zoxide atuin git-delta \
     go fd fontconfig fnm wl-clipboard xclip jq uv direnv \
-    shellcheck typos typos-lsp harper vim-spell-en tuicr
+    shellcheck typos typos-lsp harper vim-spell-en tuicr \
+    gnome-keyring libsecret
 
   if command -v uv &>/dev/null; then
     command -v git-review >/dev/null 2>&1 || uv tool install git-review || true

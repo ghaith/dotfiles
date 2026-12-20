@@ -154,6 +154,26 @@ the whole apply.
 
 ---
 
+## Keyring
+
+`gnome-keyring` holds the credentials of `sbx`, `gh`, git (HTTPS) and the Proton
+Pass CLI, whatever the desktop. A desktop login unlocks it. After a reboot with
+only an ssh login, unlock it once from any terminal:
+
+```bash
+unlock          # asks for the keyring password (your login password)
+unlock --check  # prints locked or unlocked
+```
+
+`sbx` does this by itself when the keyring is locked. Lingering is enabled, so
+the keyring stays unlocked after logout, until the next reboot.
+
+On Ubuntu and Debian, git only uses the keyring once `git-credential-libsecret`
+is built from `/usr/share/doc/git/contrib/credential/libsecret` and installed in
+`/usr/lib/git-core`.
+
+---
+
 ## Updating dotfiles
 
 From an existing machine:

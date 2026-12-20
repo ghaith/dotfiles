@@ -87,11 +87,13 @@ __shell_common_setup_ssh_socket
 # so editors that set it (VS Code) keep working.
 unset SSH_ASKPASS SSH_ASKPASS_REQUIRE
 
-# gpg (pass, git-credential-manager) shows pinentry on the shell's tty.
-if [ -t 0 ]; then
-    GPG_TTY="$(tty)"
-    export GPG_TTY
-fi
+# Keep the Proton Pass CLI session key in the keyring, so it survives reboots.
+export PROTON_PASS_LINUX_KEYRING=dbus
+
+# sbx reads its login from the keyring, whose own prompt only shows on the desktop.
+sbx() {
+    unlock --auto && command sbx "$@"
+}
 
 # Source cargo env
 if [ -f "$HOME/.cargo/env" ]; then

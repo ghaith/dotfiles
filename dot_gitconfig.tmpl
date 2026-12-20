@@ -9,6 +9,14 @@
 	path = {{ $corp }}
 {{ end -}}
 {{- end -}}
+{{- /* Never `store`: it keeps credentials in plaintext. libsecret puts them in
+       the keyring. Arch packages the helper; Ubuntu and Debian only ship its
+       source. Keep this above the gh block, whose empty `helper =` resets it
+       for GitHub. Windows uses GCM, configured by its installer. */ -}}
+{{- if and (eq .chezmoi.os "linux") (stat "/usr/lib/git-core/git-credential-libsecret") -}}
+[credential]
+	helper = libsecret
+{{ end -}}
 {{- $gh := lookPath "gh" | replace "\\" "/" -}}
 {{- if $gh }}
 {{- /* Single-quoted for sh: the Windows path contains spaces, and bare
@@ -20,19 +28,6 @@
 	helper = 
 	helper = !'{{ $gh }}' auth git-credential
 {{ end -}}
-
-# Never `store`: it keeps credentials in plaintext in ~/.git-credentials.
-# GitHub goes through gh (above). On Windows, GCM is configured by its
-# installer. On Linux, GCM keeps everything else (Gerrit HTTP passwords, ...)
-# gpg-encrypted in ~/.password-store, so it works the same over ssh as on the
-# desktop. One-time setup: `gpg --quick-gen-key <email>` and `pass init <email>`.
-{{- $gcm := lookPath "git-credential-manager" }}
-{{- if and (eq .chezmoi.os "linux") $gcm }}
-[credential]
-	helper = {{ $gcm }}
-	credentialStore = gpg
-	guiPrompt = false
-{{- end }}
 
 [core]
 	autocrlf = input
