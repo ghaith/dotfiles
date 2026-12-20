@@ -168,7 +168,7 @@ Keys are tried in order. Each needs its public key in
 
 `claude`, started from fish, does not see your SSH keys or Proton session. It
 gets its own empty ones, which the `agent-secrets` skill fills from the Proton
-agent `homelab-claude` (vault `Homelab Agents`), shared by all PCs. A new PC
+agent `homelab-agent` (vault `Homelab Agents`), shared by all PCs. A new PC
 needs the agent's token in `~/.config/pass-agent-homelab.json` (mode 0600).
 
 With `vault = "none"`, the default in containers and without a terminal, nothing

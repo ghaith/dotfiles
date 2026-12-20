@@ -5,7 +5,7 @@ description: How agents get secrets and SSH access on this user's machines. Use 
 
 # Agent secrets
 
-Agents have their own Proton Pass identity, `homelab-claude`, which can read the
+Agents have their own Proton Pass identity, `homelab-agent`, which can read the
 vault `Homelab Agents`. It is shared by all of the user's PCs.
 
 ## Rules
