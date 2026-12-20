@@ -1,0 +1,33 @@
+# Managed by chezmoi. Put other host settings in ~/.ssh/config.local, which is
+# read first and therefore wins.
+Include ~/.ssh/config.local
+
+# Which key to offer to which host, from ~/.config/chezmoi/ssh-hosts.json
+# (machine-local, see the README). IdentityFile names a public key; the agent
+# holds the private one. Keys without a ~/.ssh/keys/<name>.pub are skipped.
+# The blocks only apply with the user agent, so tools that run their own agent
+# keep ssh's defaults.
+{{- $hostsFile := joinPath .chezmoi.homeDir ".config/chezmoi/ssh-hosts.json" }}
+{{- $hosts := list }}
+{{- if stat $hostsFile }}{{ $hosts = include $hostsFile | fromJson }}{{ end }}
+{{- range $hosts }}
+{{-   $keys := list }}
+{{-   range .keys }}
+{{-     if stat (joinPath $.chezmoi.homeDir ".ssh/keys" (printf "%s.pub" .)) }}{{ $keys = append $keys . }}{{ end }}
+{{-   end }}
+{{-   if $keys }}
+
+Match host {{ .host | replace " " "," }} exec "test \"$SSH_AUTH_SOCK\" = \"$XDG_RUNTIME_DIR/ssh-agent.socket\""
+    IdentitiesOnly yes
+{{-     range $keys }}
+    IdentityFile ~/.ssh/keys/{{ . }}.pub
+{{-     end }}
+{{-     if get . "forward" }}
+    ForwardAgent yes
+{{-     end }}
+{{-   end }}
+{{- end }}
+
+Host *
+    AddKeysToAgent yes
+    ForwardAgent no

@@ -161,7 +161,7 @@ Pass CLI, whatever the desktop. A desktop login unlocks it. After a reboot with
 only an ssh login, unlock it once from any terminal:
 
 ```bash
-unlock          # asks for the keyring password (your login password)
+unlock          # asks for the keyring password (your login password), loads SSH keys
 unlock --check  # prints locked or unlocked
 ```
 
@@ -171,6 +171,55 @@ the keyring stays unlocked after logout, until the next reboot.
 On Ubuntu and Debian, git only uses the keyring once `git-credential-libsecret`
 is built from `/usr/share/doc/git/contrib/credential/libsecret` and installed in
 `/usr/lib/git-core`.
+
+---
+
+## SSH keys
+
+One agent (`ssh-agent.service`) serves every session. `ssh-keys` fills it at
+desktop login and when you run `unlock`; keys stay loaded until reboot. The
+`vault` setting in `~/.config/chezmoi/chezmoi.toml` says where they come from:
+
+| `vault` | Keys |
+| --- | --- |
+| `proton` | SSH key items in the Proton Pass vaults listed in `sshVaults` |
+| `local` | `~/.ssh/id_*`, passphrases in the keyring (asked once) |
+| `none` | none; containers use the host's forwarded agent |
+
+YubiKey handles (`~/.ssh/id_*_sk*`) are loaded with either vault.
+
+### New machine
+
+1. `chezmoi init`, then for `proton`: `pass-cli login`.
+2. Move any existing `~/.ssh/config` to `~/.ssh/config.local`, because
+   `chezmoi apply` replaces it.
+3. `chezmoi apply`, then log out and in, or:
+   `systemctl --user daemon-reload && systemctl --user restart ssh-agent`
+4. `unlock`
+
+### Keys per host
+
+Optional, so a host is only offered the right keys. List them in
+`~/.config/chezmoi/ssh-hosts.json`, which is never committed:
+
+```json
+[{"host": "github.com", "keys": ["home-github", "yk1", "yk2"]}]
+```
+
+Keys are tried in order. Each needs its public key in
+`~/.ssh/keys/<name>.pub` (`ssh-add -L` prints those of the loaded keys); run
+`chezmoi apply` after adding one.
+
+### YubiKeys
+
+Each YubiKey has its own key, so authorize every one of them on your hosts.
+
+```bash
+# new key, stored on the YubiKey
+ssh-keygen -t ed25519-sk -O resident -O application=ssh:yk2 -C yk2 -f ~/.ssh/id_ed25519_sk_yk2
+# restore the handles of a YubiKey on another machine
+cd ~/.ssh && ssh-keygen -K
+```
 
 ---
 

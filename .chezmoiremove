@@ -6,3 +6,9 @@
 
 # GPG, pass and GCM were replaced by the keyring (~/.local/bin/unlock).
 .gnupg/gpg-agent.conf
+
+# Replaced by ~/.local/bin/ssh-keys and ssh-keys.service.
+.local/bin/ssh-unlock
+.local/bin/ssh-key-export
+.local/bin/ssh-key-audit
+.config/systemd/user/proton-ssh-load.service

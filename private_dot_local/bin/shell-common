@@ -31,55 +31,11 @@ alias ltt=' ls --tree -D -L 3 -I ${TREE_IGNORE}'
 alias lttt=' ls --tree -D -L 4 -I ${TREE_IGNORE}'
 alias ltttt=' ls --tree -D -L 5 -I ${TREE_IGNORE}'
 
-# SSH agent: one stable agent for every shell. A tmux server started from the
-# desktop inherits the desktop's agent (gcr/gnome-keyring), which asks for key
-# passphrases in a GUI dialog that is invisible over ssh. The systemd user
-# ssh-agent (~/.config/systemd/user/ssh-agent.service) never prompts itself;
-# ssh asks on the terminal and AddKeysToAgent caches the key.
-__shell_common_setup_ssh_socket() {
-    local candidate found
-
-    local -a candidates=()
-
-    if [ -n "${XDG_RUNTIME_DIR:-}" ]; then
-        candidates+=("${XDG_RUNTIME_DIR}/ssh-agent.socket")
-    fi
-    candidates+=("/run/user/$(id -u 2>/dev/null)/ssh-agent.socket")
-
-    for candidate in "${candidates[@]}"; do
-        if [ -S "$candidate" ]; then
-            export SSH_AUTH_SOCK="$candidate"
-            return
-        fi
-    done
-
-    # No local agent: keep an inherited one if it is still alive.
-    if [ -n "${SSH_AUTH_SOCK:-}" ] && [ -S "${SSH_AUTH_SOCK}" ]; then
-        return
-    fi
-
-    candidates=("$HOME/.ssh/ssh-agent.socket")
-
-    if command -v find > /dev/null 2>&1; then
-        found="$(find /tmp -maxdepth 1 -type s -name 'vscode-ssh-auth-*' -print 2>/dev/null | head -n 1)"
-        if [ -n "$found" ]; then
-            candidates+=("$found")
-        fi
-
-        found="$(find /tmp -maxdepth 2 -type s -path '/tmp/ssh-*/agent.*' -print 2>/dev/null | head -n 1)"
-        if [ -n "$found" ]; then
-            candidates+=("$found")
-        fi
-    fi
-
-    for candidate in "${candidates[@]}"; do
-        if [ -S "$candidate" ]; then
-            export SSH_AUTH_SOCK="$candidate"
-            return
-        fi
-    done
-}
-__shell_common_setup_ssh_socket
+# The user ssh-agent (ssh-agent.service), else whatever the session provides. A
+# tmux server started from the desktop may carry the desktop's own agent.
+if [ -S "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/ssh-agent.socket" ]; then
+    export SSH_AUTH_SOCK="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/ssh-agent.socket"
+fi
 
 # Prompts belong on the terminal. A GUI askpass inherited from the desktop
 # session (git also uses SSH_ASKPASS for HTTPS credentials) pops up on the

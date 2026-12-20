@@ -1,0 +1,17 @@
+# Fill the agent at desktop login, once PAM has unlocked the keyring. Without a
+# desktop login, `unlock` does the same. Retries cover a network still coming up.
+[Unit]
+Description=Load SSH keys into the agent
+Wants=ssh-agent.service
+After=ssh-agent.service
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/ssh-keys
+Restart=on-failure
+RestartSec=15
+
+[Install]
+WantedBy=graphical-session.target

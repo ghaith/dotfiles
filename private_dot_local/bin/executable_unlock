@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Unlock the login keyring from any terminal (desktop, ssh, tmux).
 
-  unlock          unlock the keyring, asking for its password if it is locked
-  unlock --auto   same, but succeed silently on machines without gnome-keyring
+  unlock          unlock the keyring, asking for its password if it is locked,
+                  then load the SSH keys (ssh-keys)
+  unlock --auto   only the keyring; succeed silently without gnome-keyring
   unlock --check  only report the state; exit 1 unless it is unlocked
 
 Applications use the desktop-neutral Secret Service API, so this is the only
@@ -138,9 +139,11 @@ def main():
         return int(locked)
     if locked:
         unlock()
-    if not args:
-        print("Keyring unlocked.")
-    return 0
+    if args:
+        return 0
+    print("Keyring unlocked.")
+    ssh_keys = Path(__file__).with_name("ssh-keys")
+    return subprocess.run([ssh_keys], check=False).returncode if ssh_keys.exists() else 0
 
 
 if __name__ == "__main__":

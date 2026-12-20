@@ -16,6 +16,23 @@
 {{- else if $ci }}
 {{-   $shell = promptChoiceOnce . "shell" "Login shell" (list "zsh" "fish") $shellDefault -}}
 {{- end }}
+{{- /* Where this machine's SSH keys come from (~/.local/bin/ssh-keys):
+       proton = Proton Pass vaults, local = key files with their passphrases in
+       the keyring, none = no keys here (containers use a forwarded agent). */ -}}
+{{- $vault := "none" -}}
+{{- if hasKey . "vault" }}
+{{-   $vault = .vault -}}
+{{- else if and $ci (ne $type "devcontainer") (ne .chezmoi.os "windows") }}
+{{-   $vault = promptChoiceOnce . "vault" "SSH key vault" (list "proton" "local" "none") "proton" -}}
+{{- end }}
+{{- $sshVaults := list -}}
+{{- if hasKey . "sshVaults" }}
+{{-   $sshVaults = .sshVaults -}}
+{{- else if and $ci (eq $vault "proton") }}
+{{-   range promptString "Proton Pass vaults with SSH keys (comma separated)" | splitList "," }}
+{{-     if trim . }}{{ $sshVaults = append $sshVaults (trim .) }}{{ end -}}
+{{-   end }}
+{{- end }}
 sourceDir = {{ .chezmoi.sourceDir | quote }}
 {{ if eq .chezmoi.os "windows" }}
 {{- /* Git Bash derives HOME from HOMEDRIVE, which on a corporate machine is a
@@ -28,9 +45,11 @@ destDir = {{ env "USERPROFILE" | replace "\\" "/" | quote }}
     interactive = {{ $ci }}
     type = {{ $type | quote }}
     shell = {{ $shell | quote }}
+    vault = {{ $vault | quote }}
+    sshVaults = {{ $sshVaults | toJson }}
 {{- if $ci }}
-    name = {{ promptString "Git name" | quote }}
-    email = {{ promptString "Git email" | quote }}
+    name = {{ promptStringOnce . "name" "Git name" | quote }}
+    email = {{ promptStringOnce . "email" "Git email" | quote }}
 {{- else }}
     name = {{ env "GIT_NAME" | quote }}
     email = {{ env "GIT_EMAIL" | quote }}
@@ -38,3 +57,4 @@ destDir = {{ env "USERPROFILE" | replace "\\" "/" | quote }}
 
 [scriptEnv]
     DOTFILES_SHELL = {{ $shell | quote }}
+    DOTFILES_VAULT = {{ $vault | quote }}

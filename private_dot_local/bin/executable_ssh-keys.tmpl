@@ -1,0 +1,83 @@
+#!/usr/bin/env bash
+# Load SSH keys into the user agent: the vault's keys, then YubiKey handles.
+# `unlock` and ssh-keys.service (desktop login) run this; it is safe to repeat.
+#
+# The vault is chezmoi's "vault" setting. To support another one, add a
+# load_<name> function here and the name to the list in .chezmoi.toml.tmpl.
+set -uo pipefail
+
+vault={{ .vault | squote }}
+proton_vaults=({{ range .sshVaults }}{{ . | squote }} {{ end }})
+
+# systemd user units do not see the shell's PATH.
+PATH="$HOME/.local/bin:$PATH"
+export SSH_AUTH_SOCK="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/ssh-agent.socket"
+export PROTON_PASS_LINUX_KEYRING=dbus
+
+# ssh-add runs this script as its askpass program, see load_local.
+if [ -n "${SSH_KEYS_ASKPASS_FOR:-}" ]; then
+    # ssh-add asks again after a bad passphrase; fail to end its loop.
+    case "${1:-}" in Bad*) exit 1 ;; esac
+    exec secret-tool lookup ssh-key "$SSH_KEYS_ASKPASS_FOR"
+fi
+
+# Keys from the Proton Pass vaults in "sshVaults".
+# shellcheck disable=SC2329 # called as load_$vault
+load_proton() {
+    local name status=0
+    for name in "${proton_vaults[@]}"; do
+        pass-cli ssh-agent load --vault-name "$name" || status=1
+    done
+    [ "$status" -eq 0 ] || echo "ssh-keys: Proton Pass failed; if logged out, run: pass-cli login" >&2
+    return "$status"
+}
+
+# Key files in ~/.ssh, with their passphrases kept in the keyring.
+# shellcheck disable=SC2329 # called as load_$vault
+load_local() {
+    local key status=0
+    for key in "$HOME"/.ssh/id_*; do
+        case "$key" in *.pub | *_sk*) continue ;; esac
+        [ -f "$key" ] || continue
+        # An empty passphrase opens the key: nothing to look up.
+        if ! ssh-keygen -y -P '' -f "$key" >/dev/null 2>&1 &&
+            ! secret-tool lookup ssh-key "$key" >/dev/null && [ -t 0 ]; then
+            echo "Passphrase of $key, to keep in the keyring:"
+            secret-tool store --label="SSH key $key" ssh-key "$key"
+        fi
+        if ! SSH_KEYS_ASKPASS_FOR="$key" SSH_ASKPASS="$0" SSH_ASKPASS_REQUIRE=force \
+            ssh-add -q "$key" </dev/null; then
+            echo "ssh-keys: cannot load $key; to enter its passphrase again, run:" >&2
+            echo "  secret-tool clear ssh-key $key; ssh-keys" >&2
+            status=1
+        fi
+    done
+    return "$status"
+}
+
+# FIDO2 handles work without the YubiKey plugged in; using them needs it.
+load_yubikeys() {
+    local handle status=0
+    for handle in "$HOME"/.ssh/id_*_sk*; do
+        case "$handle" in *.pub) continue ;; esac
+        [ -f "$handle" ] || continue
+        ssh-add -q "$handle" </dev/null || status=1
+    done
+    return "$status"
+}
+
+ssh-add -l >/dev/null 2>&1
+if [ $? -eq 2 ]; then
+    echo "ssh-keys: no agent; run: systemctl --user start ssh-agent" >&2
+    exit 1
+fi
+
+status=0
+load_yubikeys || status=1
+if unlock --auto; then
+    "load_$vault" || status=1
+else
+    status=1
+fi
+ssh-add -l
+exit "$status"

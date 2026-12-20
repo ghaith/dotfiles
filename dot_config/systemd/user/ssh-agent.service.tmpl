@@ -1,0 +1,13 @@
+# One OpenSSH agent for every session (desktop, tmux, ssh). Replaces the
+# distribution's ssh-agent.socket (same path) and gcr-ssh-agent, which are
+# masked next to this file. Keys stay loaded until the agent stops.
+[Unit]
+Description=SSH Key Agent
+
+[Service]
+Type=simple
+ExecStart={{ lookPath "ssh-agent" | default "/usr/bin/ssh-agent" }} -D -a %t/ssh-agent.socket
+Restart=on-failure
+
+[Install]
+WantedBy=default.target

@@ -30,6 +30,21 @@ nixos/**
 .config/wezterm/**
 {{ end }}
 
+# SSH: containers use the host's forwarded agent. Without a vault (or with a
+# config generated before that setting existed), ~/.ssh/config is left alone.
+{{ if or (not (hasKey . "type")) (eq .type "devcontainer") }}
+.config/systemd
+.config/systemd/**
+{{ end }}
+{{ if or (not (hasKey . "vault")) (eq .vault "none") }}
+.ssh
+.ssh/**
+.local/bin/ssh-keys
+.config/systemd/user/ssh-keys.service
+.config/systemd/user/graphical-session.target.wants
+.config/systemd/user/graphical-session.target.wants/**
+{{ end }}
+
 # ─── Windows: config-only allowlist ───────────────────────────────────
 # Windows is a config-only target: nothing is installed and no shell config
 # is deployed. Ignore everything, then re-admit the handful of tools that

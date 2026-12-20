@@ -56,6 +56,11 @@ install_arch() {
   # herdr-bin provides prebuilt binaries (like tuicr-bin)
   command -v herdr >/dev/null 2>&1 || install_aur herdr-bin || true
 
+  # SSH keys come from Proton Pass on machines with vault = "proton"
+  if [ "${DOTFILES_VAULT:-}" = proton ] && ! command -v pass-cli >/dev/null 2>&1; then
+    install_aur proton-pass-cli-bin || true
+  fi
+
   # fnm is installed via pacman but Node LTS still needs to be set up
   setup_node_lts
   setup_rust
