@@ -2,10 +2,9 @@
 # cachyos-fish-config are not loaded, and missing tools are skipped.
 
 # ── PATH ─────────────────────────────────────────────────────────────
-for dir in /usr/local/go/bin ~/.local/usr/bin /snap/bin ~/.local/npm/bin ~/.cargo/bin ~/.local/share/fnm ~/.local/scripts ~/.local/bin
+for dir in /usr/local/go/bin ~/.local/usr/bin /snap/bin ~/.local/npm/bin ~/.cargo/bin ~/.local/share/mise/shims ~/.local/scripts ~/.local/bin
     test -d $dir; and fish_add_path --global --path --move $dir
 end
-test -e ~/.nix-profile/bin; and fish_add_path --global --path ~/.nix-profile/bin
 
 # ── Environment ──────────────────────────────────────────────────────
 set -gx XDG_CONFIG_HOME ~/.config
@@ -69,7 +68,7 @@ if command -q bat
     set -gx MANPAGER "sh -c 'col -bx | bat -l man -p'"
 end
 
-command -q fnm; and fnm env --shell fish --use-on-cd | source
+command -q mise; and mise activate fish | source
 command -q zoxide; and zoxide init fish | source
 command -q direnv; and direnv hook fish | source
 command -q starship; and starship init fish | source

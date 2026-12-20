@@ -1,0 +1,98 @@
+{{- if eq .chezmoi.os "linux" -}}
+#!/usr/bin/env bash
+# Install the packages of .chezmoidata/packages.toml. chezmoi reruns this when
+# the rendered script changes. Problems warn instead of stopping the apply.
+set -uo pipefail
+{{ $host := ne .type "devcontainer" }}
+{{- $desktop := eq .type "desktop" }}
+arch=({{ .packages.arch.base | join " " }}{{ if $desktop }} {{ .packages.arch.desktop | join " " }}{{ end }})
+aur=({{ if $host }}{{ .packages.arch.aur | join " " }}{{ end }})
+apt=({{ .packages.apt.base | join " " }}{{ if $host }} {{ .packages.apt.host | join " " }}{{ end }}{{ if $desktop }} {{ .packages.apt.desktop | join " " }}{{ end }})
+vault={{ .vault | quote }}
+
+{{ template "script-lib.sh" . }}
+install_arch() {
+    local pkg missing=() found=()
+    # A new container has no package databases yet.
+    compgen -G '/var/lib/pacman/sync/*.db' >/dev/null ||
+        as_root "download the package lists and update the system" pacman -Syu --noconfirm
+    mapfile -t missing < <(pacman -T "${arch[@]}")
+    for pkg in "${missing[@]}"; do
+        if pacman -Si "$pkg" >/dev/null 2>&1; then found+=("$pkg"); else warn "not available: $pkg"; fi
+    done
+    if [ "${#found[@]}" -gt 0 ]; then
+        info "Missing: ${found[*]}"
+        as_root "install these packages" pacman -S --needed --noconfirm "${found[@]}" ||
+            warn "pacman failed; after 'sudo pacman -Syu', run 'chezmoi apply' again"
+    else
+        info "Nothing to install from the repositories (${#arch[@]} packages checked)."
+    fi
+
+    local helper
+    helper="$(command -v paru || command -v yay)"
+    if [ "$vault" = proton ] && ! command -v pass-cli >/dev/null; then aur+=(proton-pass-cli-bin); fi
+    for pkg in "${aur[@]}"; do
+        pacman -Q "$pkg" >/dev/null 2>&1 && continue
+        if [ -n "$helper" ]; then
+            info "Building $pkg from the AUR with ${helper##*/}, which runs sudo itself to install it."
+            "$helper" -S --needed --noconfirm "$pkg" || warn "AUR build failed: $pkg"
+        else
+            warn "no AUR helper (paru, yay), skipped: $pkg"
+        fi
+    done
+}
+
+install_apt() {
+    local pkg missing=() found=()
+    for pkg in "${apt[@]}"; do
+        [ "$(dpkg-query -W -f='${db:Status-Status}' "$pkg" 2>/dev/null)" = installed ] || missing+=("$pkg")
+    done
+    if [ "${#missing[@]}" -eq 0 ]; then
+        info "Nothing to install with apt (${#apt[@]} packages checked)."
+    elif info "Missing: ${missing[*]}" && as_root "refresh the package lists" apt-get update -q; then
+        for pkg in "${missing[@]}"; do
+            # "Candidate: (none)" or no output at all: this release lacks it.
+            case "$(apt-cache policy "$pkg")" in
+                "" | *"Candidate: (none)"*) warn "not available: $pkg" ;;
+                *) found+=("$pkg") ;;
+            esac
+        done
+        if [ "${#found[@]}" -gt 0 ]; then
+            as_root "install these packages" env DEBIAN_FRONTEND=noninteractive apt-get install -qy --no-install-recommends "${found[@]}" ||
+                warn "apt-get failed"
+        fi
+    fi
+    if ! PATH="$HOME/.local/bin:$PATH" command -v mise >/dev/null; then
+        info "Installing mise to ~/.local/bin from https://mise.run (no sudo)."
+        curl -fsSL https://mise.run | MISE_QUIET=1 sh || warn "could not install mise"
+    fi
+    if [ "$vault" = proton ] && ! command -v pass-cli >/dev/null; then
+        warn "install the Proton Pass CLI by hand: https://protonpass.github.io/pass-cli/"
+    fi
+}
+
+say "Distribution packages (.chezmoidata/packages.toml)"
+if command -v pacman >/dev/null; then
+    install_arch
+elif command -v apt-get >/dev/null; then
+    install_apt
+else
+    warn "unsupported distribution, nothing installed"
+fi
+{{- if $host }}
+
+if command -v rustup >/dev/null; then
+    say "Rust toolchain (rustup, in ~/.rustup, no sudo)"
+    if rustup default >/dev/null 2>&1; then
+        info "Already set: $(rustup default)"
+    else
+        info "Installing the stable toolchain."
+        rustup default stable || warn "could not install Rust"
+    fi
+    # Arch has its own package; elsewhere it is a rustup component.
+    rust-analyzer --version >/dev/null 2>&1 || rustup component add rust-analyzer ||
+        warn "could not install rust-analyzer"
+fi
+{{- end }}
+exit 0
+{{ end -}}

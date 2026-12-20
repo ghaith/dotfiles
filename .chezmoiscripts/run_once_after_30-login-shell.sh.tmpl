@@ -1,0 +1,17 @@
+{{- if eq .chezmoi.os "linux" -}}
+#!/usr/bin/env bash
+# Make fish the login shell.
+{{ template "script-lib.sh" . }}
+user="$(id -un)"
+current="$(getent passwd "$user" | cut -d: -f7)"
+say "Login shell"
+if ! fish="$(command -v fish)"; then
+    warn "fish is not installed, keeping $current."
+elif [ "${current##*/}" = fish ]; then
+    info "Already $current."
+else
+    as_root "change the login shell of $user from $current to fish" usermod -s "$fish" "$user" ||
+        warn "Not changed; run: chsh -s $fish"
+fi
+exit 0
+{{ end -}}

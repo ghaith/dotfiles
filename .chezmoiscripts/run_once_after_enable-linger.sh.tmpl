@@ -1,8 +1,0 @@
-{{- if and (eq .chezmoi.os "linux") (hasKey . "type") (ne .type "devcontainer") -}}
-#!/usr/bin/env bash
-# Keep the user's systemd instance, and with it the keyring and ssh-agent,
-# running after logout so tmux sessions keep working.
-if [ -d /run/systemd/system ] && command -v loginctl >/dev/null 2>&1; then
-    loginctl enable-linger || echo "Could not enable lingering; run: sudo loginctl enable-linger $USER"
-fi
-{{ end -}}

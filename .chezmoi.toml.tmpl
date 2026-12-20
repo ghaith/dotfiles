@@ -43,6 +43,3 @@ destDir = {{ env "USERPROFILE" | replace "\\" "/" | quote }}
     name = {{ env "GIT_NAME" | quote }}
     email = {{ env "GIT_EMAIL" | quote }}
 {{- end }}
-
-[scriptEnv]
-    DOTFILES_VAULT = {{ $vault | quote }}

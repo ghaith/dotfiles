@@ -13,3 +13,8 @@ import = [
 [font]
 normal = { family = "JetBrainsMono Nerd Font", style = "Regular"}
 # normal = { family = "Fira Code", style = "Regular"}
+
+[[keyboard.bindings]]
+key = "Return"
+mods = "Shift"
+chars = "\u001B\r"

@@ -1,0 +1,59 @@
+# Every tool the dotfiles install, per package manager. `chezmoi apply` installs
+# what is missing whenever a list changes. A package that a release does not
+# have is skipped with a warning. Nothing is ever removed or upgraded.
+
+# ── Arch, CachyOS ────────────────────────────────────────────────────
+[packages.arch]
+base = [
+  "chezmoi", "git", "github-cli", "curl", "fish", "tmux", "zellij",
+  "neovim", "vim-spell-en", "helix", "base-devel", "unzip",
+  "bat", "eza", "fd", "ripgrep", "fzf", "zoxide", "atuin", "starship",
+  "git-delta", "jq", "direnv", "htop", "dua-cli",
+  "shellcheck", "typos", "tuicr", "uv", "mise", "rustup",
+  "rust-analyzer",
+]
+desktop = [
+  "alacritty", "fontconfig", "wl-clipboard", "xclip",
+  "ttf-firacode-nerd", "ttf-hack-nerd", "ttf-iosevka-nerd", "ttf-jetbrains-mono-nerd",
+  "gnome-keyring", "libsecret",
+]
+aur = ["herdr-bin"]
+
+# ── Ubuntu, Debian ───────────────────────────────────────────────────
+# Tools that apt lacks, renames or ships too old come from mise.apt below.
+[packages.apt]
+base = [
+  "git", "gh", "curl", "ca-certificates", "fish", "tmux",
+  "build-essential", "unzip", "xz-utils", "jq", "direnv", "htop", "shellcheck",
+]
+host = ["rustup"]
+desktop = [
+  "fontconfig", "wl-clipboard", "xclip", "gnome-keyring", "libsecret-tools",
+]
+
+# ── mise (~/.config/mise/config.toml) ────────────────────────────────
+# host: every machine but containers, which bring their own toolchains. Rust
+# is not here: rustup already follows each project's rust-toolchain.toml.
+[packages.mise.host]
+node = "lts"
+go = "latest"
+"pipx:git-review" = "latest"
+
+[packages.mise.apt]
+neovim = "latest"
+helix = "latest"
+zellij = "latest"
+bat = "latest"
+eza = "latest"
+fd = "latest"
+ripgrep = "latest"
+fzf = "latest"
+zoxide = "latest"
+atuin = "latest"
+starship = "latest"
+delta = "latest"
+dua = "latest"
+typos = "latest"
+uv = "latest"
+herdr = "latest"
+"github:agavra/tuicr" = "latest"

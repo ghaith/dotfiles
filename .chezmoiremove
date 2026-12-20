@@ -22,3 +22,7 @@
 
 # Only loaded nix-direnv.
 .config/direnv/direnvrc
+
+# Nix is gone.
+.agents/environment/nixos.md
+.agents/skills/nixos

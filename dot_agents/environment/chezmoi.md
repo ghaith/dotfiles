@@ -4,13 +4,13 @@
 
 ```
 ~/.local/share/chezmoi/
+├── .chezmoidata/    packages.toml: every tool to install
 ├── .chezmoiignore
 ├── .chezmoiscripts/
 ├── dot_agents/      shared assistant context (preferences, roles, skills)
 ├── dot_claude/      Claude Code adapter
 ├── dot_config/
-├── private_dot_local/
-└── nixos/           NixOS config, not deployed as dotfiles
+└── private_dot_local/
 ```
 
 ## Managed by chezmoi (portable)
@@ -28,4 +28,4 @@
 ## Notes
 
 - This repository is the chezmoi source at `~/.local/share/chezmoi/`
-- On this setup, home-manager runs `chezmoi apply` during `nixos-rebuild switch`
+- To add a tool, edit `.chezmoidata/packages.toml`; `chezmoi apply` installs it

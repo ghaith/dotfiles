@@ -23,13 +23,12 @@ check_contains() {
 # Canonical shared context files
 check_file_exists "$ROOT_DIR/dot_agents/preferences.md"
 check_file_exists "$ROOT_DIR/dot_agents/environment/chezmoi.md"
-check_file_exists "$ROOT_DIR/dot_agents/environment/nixos.md"
 
 for agent in scout planner worker reviewer; do
   check_file_exists "$ROOT_DIR/dot_agents/agents/$agent.md"
 done
 
-for skill in chezmoi nixos grill-me rubber-duck teacher; do
+for skill in chezmoi grill-me rubber-duck teacher; do
   skill_file="$ROOT_DIR/dot_agents/skills/$skill/SKILL.md"
   check_file_exists "$skill_file"
   check_contains "$skill_file" "name: $skill"
@@ -42,7 +41,7 @@ check_file_exists "$CLAUDE_ADAPTER"
 check_contains "$CLAUDE_ADAPTER" "~/.agents/preferences.md"
 check_contains "$CLAUDE_ADAPTER" "~/.agents/agents/*.md"
 
-for skill in chezmoi nixos grill-me rubber-duck teacher; do
+for skill in chezmoi grill-me rubber-duck teacher; do
   check_contains "$CLAUDE_ADAPTER" "~/.agents/skills/$skill/SKILL.md"
 done
 

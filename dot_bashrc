@@ -1,6 +1,6 @@
 # Managed by chezmoi. A minimal fallback; the real shell setup is fish
 # (~/.config/fish/config.fish).
-for dir in /usr/local/go/bin "$HOME"/{.nix-profile/bin,.local/npm/bin,.cargo/bin,.local/bin}; do
+for dir in /usr/local/go/bin "$HOME"/{.local/npm/bin,.cargo/bin,.local/share/mise/shims,.local/bin}; do
     case ":$PATH:" in
         *":$dir:"*) ;;
         *) [ -d "$dir" ] && PATH="$dir:$PATH" ;;

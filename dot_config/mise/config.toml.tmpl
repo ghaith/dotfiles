@@ -1,0 +1,17 @@
+# Managed by chezmoi: edit .chezmoidata/packages.toml in the dotfiles instead of
+# running `mise use -g`.
+[settings]
+# Follow .nvmrc and .node-version files.
+idiomatic_version_file_enable_tools = ["node"]
+
+[tools]
+{{- if ne .type "devcontainer" }}
+{{-   range $tool, $version := .packages.mise.host }}
+{{ $tool | quote }} = {{ $version | quote }}
+{{-   end }}
+{{- end }}
+{{- if lookPath "apt-get" }}
+{{-   range $tool, $version := .packages.mise.apt }}
+{{ $tool | quote }} = {{ $version | quote }}
+{{-   end }}
+{{- end }}

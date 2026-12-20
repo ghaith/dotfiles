@@ -1,0 +1,14 @@
+{{- if eq .chezmoi.os "linux" -}}
+#!/usr/bin/env bash
+# Install the tools of ~/.config/mise/config.toml. chezmoi reruns this when the
+# lists change: {{ .packages.mise | toJson | sha256sum }} {{ .type }}
+{{ template "script-lib.sh" . }}
+PATH="$HOME/.local/bin:$PATH"
+say "mise tools (~/.config/mise/config.toml, in ~/.local/share/mise, no sudo)"
+if command -v mise >/dev/null; then
+    mise install --yes || warn "Some tools failed; run 'mise install' to retry."
+else
+    warn "mise is not installed, skipping its tools."
+fi
+exit 0
+{{ end -}}
