@@ -12,3 +12,13 @@
 .local/bin/ssh-key-export
 .local/bin/ssh-key-audit
 .config/systemd/user/proton-ssh-load.service
+
+# fish replaced zsh; bash is a self-contained fallback.
+.zshenv
+.config/zsh/.zshrc
+.config/fish/dotfiles.fish
+.local/bin/shell-common
+.local/bin/env
+
+# Only loaded nix-direnv.
+.config/direnv/direnvrc

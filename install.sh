@@ -41,7 +41,7 @@ install_aur() {
 
 install_arch() {
   sudo pacman -Syu --noconfirm \
-    chezmoi git neovim curl bat eza starship zsh fish helix zellij alacritty \
+    chezmoi git neovim curl bat eza starship fish helix zellij alacritty \
     python-pynvim nerd-fonts ripgrep fzf zoxide atuin git-delta \
     go fd fontconfig fnm wl-clipboard xclip jq uv direnv \
     shellcheck typos typos-lsp harper vim-spell-en tuicr \
@@ -68,7 +68,7 @@ install_arch() {
 
 install_fedora() {
   sudo dnf install -y \
-    git neovim python3-neovim curl zsh bat ripgrep fzf fd-find \
+    git neovim python3-neovim curl fish bat ripgrep fzf fd-find \
     git-delta zoxide eza atuin fontconfig xz unzip wl-clipboard xclip jq java-21-openjdk-devel \
     direnv go git-review ShellCheck rustup
 
@@ -127,12 +127,12 @@ install_with_nix() {
     sudo kill "$NIX_DAEMON_PID" 2>/dev/null || true
   fi
 
-  # 3. Add nix-provided zsh to /etc/shells so chsh works
-  local nix_zsh
-  nix_zsh="$(command -v zsh 2>/dev/null || true)"
-  if [ -n "$nix_zsh" ] && ! grep -qxF "$nix_zsh" /etc/shells 2>/dev/null; then
-    log "adding $nix_zsh to /etc/shells"
-    echo "$nix_zsh" | sudo tee -a /etc/shells >/dev/null
+  # 3. Add nix-provided fish to /etc/shells so chsh works
+  local nix_fish
+  nix_fish="$(command -v fish 2>/dev/null || true)"
+  if [ -n "$nix_fish" ] && ! grep -qxF "$nix_fish" /etc/shells 2>/dev/null; then
+    log "adding $nix_fish to /etc/shells"
+    echo "$nix_fish" | sudo tee -a /etc/shells >/dev/null
   fi
 
   # 4. Imperative post-install steps
@@ -219,8 +219,7 @@ configure_shell() {
 
   log "configure_shell: current SHELL=${SHELL:-<unset>}"
 
-  # chezmoi passes the chosen shell (data "shell") via scriptEnv.
-  local want="${DOTFILES_SHELL:-zsh}"
+  local want=fish
   if [[ "${SHELL:-}" == *"$want" ]]; then
     log "configure_shell: already using $want; skipping"
     return
@@ -342,7 +341,7 @@ resolve_flake_ref() {
 # ── Package detection ────────────────────────────────────────────────
 
 install_packages() {
-  local packages=(zsh git nvim bat eza starship rg fzf zoxide atuin jq direnv shellcheck typos typos-lsp harper-ls)
+  local packages=(fish git nvim bat eza starship rg fzf zoxide atuin jq direnv shellcheck typos typos-lsp harper-ls)
   local all_installed=true
 
   for pkg in "${packages[@]}"; do

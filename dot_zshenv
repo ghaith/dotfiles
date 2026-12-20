@@ -1,6 +1,0 @@
-export ZDOTDIR=~/.config/zsh
-#Configure scaling settings
-#export GDK_DPI_SCALE=1.5
-export EDITOR=nvim
-export VISUAL=nvim
-export XDG_CONFIG_HOME="$HOME/.config"

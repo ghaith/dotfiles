@@ -1,14 +1,32 @@
-# Source shared shell configuration
-source "$HOME/.local/bin/shell-common"
+# Managed by chezmoi. A minimal fallback; the real shell setup is fish
+# (~/.config/fish/config.fish).
+for dir in /usr/local/go/bin "$HOME"/{.nix-profile/bin,.local/npm/bin,.cargo/bin,.local/bin}; do
+    case ":$PATH:" in
+        *":$dir:"*) ;;
+        *) [ -d "$dir" ] && PATH="$dir:$PATH" ;;
+    esac
+done
+unset dir
+export PATH
 
-# Vi mode
-set -o vi
+if command -v nvim >/dev/null; then EDITOR="nvim"; else EDITOR="vi"; fi
+export EDITOR VISUAL="$EDITOR"
 
-[[ -f ~/.bash-preexec.sh ]] && source ~/.bash-preexec.sh
-
-#THIS MUST BE AT THE END OF THE FILE FOR SDKMAN TO WORK!!!
-if [ -d "$HOME/.sdkman/bin/" ] ; then
-    export SDKMAN_DIR="$HOME/.sdkman"
-    [[ -s "$HOME/.sdkman/bin/sdkman-init.sh" ]] && source "$HOME/.sdkman/bin/sdkman-init.sh"
+# The user ssh-agent (ssh-agent.service), else whatever the session provides.
+if [ -S "${XDG_RUNTIME_DIR:-}/ssh-agent.socket" ]; then
+    export SSH_AUTH_SOCK="$XDG_RUNTIME_DIR/ssh-agent.socket"
 fi
+# Ask on the terminal, not in a desktop dialog that is invisible over ssh.
+unset SSH_ASKPASS SSH_ASKPASS_REQUIRE
+# Keep the Proton Pass CLI session key in the keyring, so it survives reboots.
+export PROTON_PASS_LINUX_KEYRING=dbus
 
+[[ $- == *i* ]] || return 0
+
+set -o vi
+alias ll='ls -l' la='ls -A'
+
+# sbx reads its login from the keyring, whose own prompt only shows on the desktop.
+sbx() {
+    unlock --auto && command sbx "$@"
+}

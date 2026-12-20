@@ -17,7 +17,7 @@ node -v
 
 This repo installs and configures:
 
-- shell: `zsh`, shared shell config for `bash` + `zsh`
+- shell: `fish`, with a minimal `bash` fallback
 - editor/tools: `neovim`, `helix`, `ripgrep`, `fd`, `fzf`, `bat`, `eza`, `zoxide`, `starship`, `atuin`, `git-delta`
 - language/runtime: `go`, `rust`, `fnm` + Node LTS
 - AI context: shared preferences and skills for Claude Code (`~/.agents`)
@@ -88,10 +88,7 @@ CHEZMOI_SOURCE=~/src/dotfiles ./install.sh
 
 ## Node/fnm behavior
 
-`fnm` is initialized in shared shell config with:
-
-- `fnm env --shell zsh --use-on-cd` (zsh)
-- `fnm env --shell bash --use-on-cd` (bash)
+`fnm` is initialized in the fish config, and switches version on `cd`.
 
 Bootstrap installs Node LTS and sets it as default:
 
@@ -151,6 +148,18 @@ chezmoi init --apply
 shell, and Windows has no shebang support, so chezmoi's `fork/exec` of the
 extracted `.sh` fails with `%1 is not a valid Win32 application` and aborts
 the whole apply.
+
+---
+
+## Shell
+
+`~/.config/fish/config.fish` is the whole setup, the same on every machine and
+in containers. `~/.bashrc` only covers `PATH`, the editor and the agent.
+
+- `ctrl-v` edits the command line in `$EDITOR`; `!!` expands to the last command.
+- `.env` and `.envrc` files load through direnv, after `direnv allow` (again whenever
+  the file changes). In `.env`, quote values that contain spaces.
+- Coming from zsh: `atuin import zsh` takes over its history.
 
 ---
 
@@ -285,6 +294,6 @@ sudo pacman -S vim-spell-de vim-spell-fr vim-spell-nl vim-spell-es
   - `fnm current`
   - `node -v`
   - `npm -v`
-- Re-open shell after first install (`exec zsh` or new terminal)
+- Re-open shell after first install (`exec fish` or new terminal)
 - If chezmoi source is wrong, pass explicit source:
   - `./install.sh --source https://github.com/ghaith/dotfiles.git`

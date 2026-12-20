@@ -9,7 +9,7 @@
   # Shared package list used by both the portable bundle and NixOS cli.nix.
   flake.cliToolPackages = pkgs: with pkgs; [
     # shell
-    zsh
+    fish
     starship
     zoxide
     atuin
