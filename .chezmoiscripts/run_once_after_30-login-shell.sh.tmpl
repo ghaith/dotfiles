@@ -9,6 +9,9 @@ if ! fish="$(command -v fish)"; then
     warn "fish is not installed, keeping $current."
 elif [ "${current##*/}" = fish ]; then
     info "Already $current."
+elif ! grep -q "^$user:" /etc/passwd; then
+    # Directory (AD/LDAP) users: usermod and chsh cannot change them.
+    info "$user is a directory user, its login shell stays $current; ~/.bashrc starts fish."
 else
     as_root "change the login shell of $user from $current to fish" usermod -s "$fish" "$user" ||
         warn "Not changed; run: chsh -s $fish"

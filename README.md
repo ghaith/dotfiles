@@ -101,6 +101,10 @@ the whole apply.
 `~/.config/fish/config.fish` is the whole setup, the same on every machine and
 in containers. `~/.bashrc` only covers `PATH`, the editor and the agent.
 
+Fish becomes the login shell. Directory (AD/LDAP) users can't change theirs, so
+`~/.bashrc` starts fish for interactive shells instead; `NO_FISH=1 bash` stays in
+bash.
+
 - `ctrl-v` edits the command line in `$EDITOR`; `!!` expands to the last command.
 - `.env` and `.envrc` files load through direnv, after `direnv allow` (again whenever
   the file changes). In `.env`, quote values that contain spaces.

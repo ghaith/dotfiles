@@ -6,6 +6,7 @@
 PATH="$HOME/.local/bin:$PATH"
 say "mise tools (~/.config/mise/config.toml, in ~/.local/share/mise, no sudo)"
 if command -v mise >/dev/null; then
+    export UV_SYSTEM_CERTS=1  # see ~/.config/fish/config.fish
     mise install --yes || warn "Some tools failed; run 'mise install' to retry."
 else
     warn "mise is not installed, skipping its tools."

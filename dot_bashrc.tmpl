@@ -11,6 +11,9 @@ export PATH
 
 if command -v nvim >/dev/null; then EDITOR="nvim"; else EDITOR="vi"; fi
 export EDITOR VISUAL="$EDITOR"
+# uv (and mise's pipx tools) trust the system certificates, like everything
+# else, including a company proxy's.
+export UV_SYSTEM_CERTS=1
 
 # The user ssh-agent (ssh-agent.service), else whatever the session provides.
 # Agents keep their own (AGENT_SESSION, see ~/.config/fish/conf.d/vault.fish).
@@ -25,6 +28,14 @@ unset SSH_ASKPASS SSH_ASKPASS_REQUIRE
 {{- end }}
 
 [[ $- == *i* ]] || return 0
+
+# Hand interactive shells to fish, for users whose login shell cannot be
+# changed (directory/AD users). Stays bash for `bash -c`, for bash started from
+# fish, and with NO_FISH=1.
+if [ -z "${NO_FISH:-}${BASH_EXECUTION_STRING:-}" ] && command -v fish >/dev/null &&
+    [ "$(ps -o comm= -p "$PPID" 2>/dev/null)" != fish ]; then
+    if shopt -q login_shell; then exec fish --login; else exec fish; fi
+fi
 
 set -o vi
 alias ll='ls -l' la='ls -A'

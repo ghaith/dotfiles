@@ -18,6 +18,10 @@ else
 end
 set -gx VISUAL $EDITOR
 
+# uv (and mise's pipx tools) trust the system certificates, like everything
+# else, including a company proxy's.
+set -gx UV_SYSTEM_CERTS 1
+
 # The user ssh-agent (ssh-agent.service), else whatever the session provides.
 # Agents keep their own (AGENT_SESSION, see conf.d/vault.fish).
 if not set -q AGENT_SESSION; and set -q XDG_RUNTIME_DIR; and test -S $XDG_RUNTIME_DIR/ssh-agent.socket
