@@ -2,7 +2,7 @@
 # cachyos-fish-config are not loaded, and missing tools are skipped.
 
 # ── PATH ─────────────────────────────────────────────────────────────
-for dir in /usr/local/go/bin ~/.local/usr/bin /snap/bin ~/.local/npm/bin ~/.cargo/bin ~/.local/share/mise/shims ~/.local/scripts ~/.local/bin
+for dir in /usr/local/go/bin ~/.local/usr/bin /snap/bin ~/.local/npm/bin ~/.cargo/bin ~/.local/share/mise/shims ~/.local/scripts ~/bin ~/.local/bin
     test -d $dir; and fish_add_path --global --path --move $dir
 end
 
