@@ -40,7 +40,8 @@ go = "latest"
 "pipx:git-review" = "latest"
 
 [packages.mise.apt]
-neovim = "latest"
+# Straight from GitHub releases: the default vfox plugin got HTTP 403 at work.
+"github:neovim/neovim" = "latest"
 helix = "latest"
 zellij = "latest"
 bat = "latest"
