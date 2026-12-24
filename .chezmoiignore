@@ -41,6 +41,12 @@ scripts/**
 .config/systemd/user/graphical-session.target.wants/**
 .config/fish/conf.d/vault.fish
 {{ end }}
+# oo7 starts at login and on demand; nothing of it where it is not the keyring.
+{{ if or (not (hasKey . "keyring")) (ne .keyring "oo7") }}
+.config/systemd/user/default.target.wants/oo7-daemon.service
+.local/share/dbus-1
+.local/share/dbus-1/**
+{{ end }}
 # Nothing about Proton Pass reaches a machine that does not use it.
 {{ if or (not (hasKey . "vault")) (ne .vault "proton") }}
 .config/environment.d/proton-pass.conf

@@ -60,6 +60,20 @@ install_pam() {
     rm -f "$tmp"
 }
 
+# chezmoi enables oo7-daemon.service and adds its D-Bus activation file; start
+# it now if this apply just did that.
+oo7_start() {
+    systemctl --user is-active --quiet oo7-daemon.service && return 0
+    say "Starting oo7 (systemctl --user, no sudo)"
+    systemctl --user daemon-reload
+    busctl --user call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus ReloadConfig >/dev/null 2>&1
+    if systemctl --user start oo7-daemon.service; then
+        info "Running. Unlock it now with \`unlock\`; from the next login on, the login screen does it."
+    else
+        warn "oo7 did not start: journalctl --user -u oo7-daemon"
+    fi
+}
+
 oo7_pam() {
     [ -e /usr/lib/security/pam_oo7.so ] || {
         warn "oo7's PAM module is missing; install oo7 (chezmoi apply does)"
@@ -106,6 +120,9 @@ $MARK
 }
 
 kwallet_off
-[ "$keyring" = oo7 ] && oo7_pam
+if [ "$keyring" = oo7 ]; then
+    oo7_pam
+    oo7_start
+fi
 exit 0
 {{ end -}}
