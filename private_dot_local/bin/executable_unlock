@@ -3,15 +3,17 @@
 
   unlock          unlock the keyring, asking for its password if it is locked,
                   then load the SSH keys (ssh-keys)
-  unlock --auto   only the keyring; succeed silently without gnome-keyring
+  unlock --auto   only the keyring; succeed silently without a keyring daemon
   unlock --check  only report the state; exit 1 unless it is unlocked
 
 Applications use the desktop-neutral Secret Service API, so this is the only
-script tied to gnome-keyring. A desktop login unlocks the keyring through PAM;
-an ssh login with a key has no password to hand over, so run this instead.
+script tied to the keyring daemon: gnome-keyring or oo7. A desktop login unlocks
+the keyring through PAM; an ssh login with a key has no password to hand over,
+so run this instead.
 
-The password goes to the daemon's control socket, as pam_gnome_keyring does.
-`gnome-keyring-daemon --unlock` does not unlock a daemon that already runs.
+The password goes to the daemon's socket, the way its PAM module sends it.
+Neither `gnome-keyring-daemon --unlock` nor `oo7-cli unlock` can do that for a
+daemon that already runs: one ignores it, the other asks in a desktop dialog.
 """
 
 import getpass
@@ -27,9 +29,10 @@ from pathlib import Path
 SERVICE = "org.freedesktop.secrets"
 ROOT = "/org/freedesktop/secrets"
 LOGIN = f"{ROOT}/collection/login"
-OP_UNLOCK = 1
-RESULTS = {0: "ok", 1: "denied", 2: "failed", 3: "no daemon"}
 ATTEMPTS = 3
+# The supported daemons, by process name as /proc/PID/comm shows it.
+DAEMONS = ("gnome-keyring-d", "oo7-daemon")
+BINARIES = ("gnome-keyring-daemon", "/usr/lib/oo7-daemon", "/usr/libexec/oo7-daemon")
 
 
 class KeyringError(Exception):
@@ -53,18 +56,19 @@ def provider():
 
 
 def ensure_daemon():
+    """Start the keyring if needed and return its process name."""
     if provider() is None:
-        subprocess.run(["systemctl", "--user", "start", "gnome-keyring-daemon.service"],
-                       check=False)
-        # Starting the unit does not wait for the bus name.
+        # D-Bus starts whichever daemon is installed.
         subprocess.run(["busctl", "--user", "--timeout=5", "call", SERVICE, ROOT,
                         "org.freedesktop.DBus.Peer", "Ping"],
                        capture_output=True, check=False)
     name = provider()
     if name is None:
-        raise KeyringError("no keyring is running and gnome-keyring did not start")
-    if not name.startswith("gnome-keyring"):
-        raise KeyringError(f"the Secret Service is provided by {name}, not gnome-keyring")
+        raise KeyringError("no keyring is running and none could be started")
+    if name not in DAEMONS:
+        raise KeyringError(f"the Secret Service is provided by {name}, "
+                           "not gnome-keyring or oo7 (see the dotfiles README)")
+    return name
 
 
 def has_login_keyring():
@@ -83,36 +87,95 @@ def is_locked():
     return locked
 
 
-def send_unlock(password):
-    """Send the password to the control socket and return the result name."""
-    runtime = os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")
-    secret = password.encode()
-    body = struct.pack(">II", OP_UNLOCK, len(secret)) + secret
-    reply = b""
+def runtime_dir():
+    return os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")
+
+
+def read_exactly(sock, size):
+    data = b""
+    while len(data) < size:
+        chunk = sock.recv(size - len(data))
+        if not chunk:
+            raise KeyringError("the keyring closed the connection")
+        data += chunk
+    return data
+
+
+def unlock_gnome_keyring(secret):
+    """Send the password to gnome-keyring's control socket; True if accepted.
+
+    Message: u32 length, u32 operation (1 = unlock), u32 length, password, all
+    big-endian, after one byte from which the daemon reads our credentials.
+    """
+    body = struct.pack(">II", 1, len(secret)) + secret
     with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as sock:
         sock.settimeout(10)
-        sock.connect(f"{runtime}/keyring/control")
-        sock.sendall(b"\0")  # the daemon reads our credentials off this byte
+        sock.connect(f"{runtime_dir()}/keyring/control")
+        sock.sendall(b"\0")
         sock.sendall(struct.pack(">I", len(body) + 4) + body)
-        while len(reply) < 8:
-            chunk = sock.recv(8 - len(reply))
-            if not chunk:
-                raise KeyringError("gnome-keyring closed the connection")
-            reply += chunk
-    return RESULTS.get(struct.unpack(">II", reply)[1], "unknown reply")
+        result = struct.unpack(">II", read_exactly(sock, 8))[1]
+    if result not in (0, 1):  # 0 ok, 1 denied
+        raise KeyringError(f"gnome-keyring replied with error {result}")
+    return result == 0
 
 
-def unlock():
+def oo7_unlock_message(username, secret):
+    """Encode oo7's PAM message: a little-endian GVariant (ysayay).
+
+    Fields: operation (0 = unlock), user name, old secret (empty), new secret.
+    The end offsets of the variable-sized fields but the last follow the data,
+    in reverse order, each as wide as the whole message needs.
+    """
+    name = username.encode() + b"\0"
+    data = b"\0" + name + secret
+    ends = [1 + len(name), 1 + len(name)]  # user name, old secret
+    for width in (1, 2, 4):
+        if len(data) + width * len(ends) < 1 << (8 * width):
+            break
+    return data + b"".join(end.to_bytes(width, "little") for end in reversed(ends))
+
+
+def unlock_oo7(secret):
+    """Send the password to oo7's PAM socket, as pam_oo7 does.
+
+    The reply only says the message was handled, not that the password fit, so
+    the keyring's state decides.
+    """
+    message = oo7_unlock_message(getpass.getuser(), secret)
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as sock:
+        sock.settimeout(30)  # deriving the key takes a moment
+        sock.connect(f"{runtime_dir()}/oo7-pam.sock")
+        sock.sendall(struct.pack("<I", len(message)) + message)
+        size = struct.unpack("<I", read_exactly(sock, 4))[0]
+        reply = read_exactly(sock, size)
+    if reply[:1] != b"\1":
+        error = reply[1:].rstrip(b"\0").decode(errors="replace")
+        raise KeyringError(f"oo7 replied: {error}")
+    return not is_locked()
+
+
+def is_empty():
+    items = busctl("get-property", SERVICE, LOGIN,
+                   "org.freedesktop.Secret.Collection", "Items")
+    if items is None:
+        raise KeyringError("cannot list the items of the login keyring")
+    return not items
+
+
+def unlock(daemon):
     if not sys.stdin.isatty():
         raise KeyringError("the keyring is locked; run `unlock` in a terminal")
+    if daemon == "oo7-daemon" and is_empty():
+        # oo7 cannot check a password against an empty keyring, so it would
+        # take any, typos included.
+        raise KeyringError("the login keyring is still empty; "
+                           "log in to the desktop once")
+    send = unlock_oo7 if daemon == "oo7-daemon" else unlock_gnome_keyring
     for _ in range(ATTEMPTS):
-        result = send_unlock(getpass.getpass("Keyring password: "))
-        if result == "ok":
+        if send(getpass.getpass("Keyring password: ").encode()):
             if is_locked():
                 raise KeyringError("the keyring is still locked after unlocking")
             return
-        if result != "denied":
-            raise KeyringError(f"gnome-keyring replied: {result}")
         print("Wrong password.", file=sys.stderr)
     raise KeyringError("giving up")
 
@@ -125,11 +188,11 @@ def main():
     if args not in ([], ["--auto"], ["--check"]):
         print("usage: unlock [--auto | --check]", file=sys.stderr)
         return 2
-    if args == ["--auto"] and not (shutil.which("gnome-keyring-daemon")
+    if args == ["--auto"] and not (any(map(shutil.which, BINARIES))
                                    and shutil.which("busctl")):
         return 0
 
-    ensure_daemon()
+    daemon = ensure_daemon()
     if not has_login_keyring():
         # Unlocking would create it with whatever was typed, typos included.
         raise KeyringError("there is no login keyring yet; log in to the desktop once")
@@ -138,12 +201,14 @@ def main():
         print("locked" if locked else "unlocked")
         return int(locked)
     if locked:
-        unlock()
+        unlock(daemon)
     if args:
         return 0
     print("Keyring unlocked.")
     ssh_keys = Path(__file__).with_name("ssh-keys")
-    return subprocess.run([ssh_keys], check=False).returncode if ssh_keys.exists() else 0
+    if not ssh_keys.exists():
+        return 0
+    return subprocess.run([ssh_keys], check=False).returncode
 
 
 if __name__ == "__main__":

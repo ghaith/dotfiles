@@ -1,0 +1,111 @@
+{{- if and (eq .chezmoi.os "linux") (eq .type "desktop") -}}
+#!/usr/bin/env bash
+# Make the desktop login unlock the chosen keyring, and keep KWallet out of the
+# way. Runs on every apply; it only changes, and asks for sudo, when needed.
+set -uo pipefail
+keyring={{ if hasKey . "keyring" }}{{ .keyring | quote }}{{ else }}gnome-keyring{{ end }}
+
+{{ template "script-lib.sh" . }}
+
+# KWallet also offers the Secret Service. Whichever daemon starts first gets
+# it, so on KDE it can win over the keyring the dotfiles use.
+kwallet_off() {
+    command -v kwriteconfig6 >/dev/null || return 0
+    if [ "$(kreadconfig6 --file kwalletrc --group Wallet --key Enabled)" = false ] &&
+        [ "$(kreadconfig6 --file kwalletrc --group org.freedesktop.secrets --key apiEnabled)" = false ]; then
+        return 0
+    fi
+    say "KWallet (~/.config/kwalletrc, no sudo)"
+    kwriteconfig6 --file kwalletrc --group Wallet --key Enabled false
+    kwriteconfig6 --file kwalletrc --group org.freedesktop.secrets --key apiEnabled false
+    info "Switched off, so $keyring holds the passwords. Takes effect at the next login."
+}
+
+MARK="# Added by the dotfiles (chezmoi) for oo7"
+COPY="# Copy of /usr/lib/pam.d/%s with pam_oo7 added by the dotfiles (chezmoi).
+# Delete this file to use the original again. Regenerated when that changes."
+
+# with_oo7 <file>: print the file with pam_oo7 after its last auth and its last
+# session line. "-" skips the module quietly if oo7 is ever uninstalled.
+with_oo7() {
+    awk -v mark="$MARK" '
+        { line[NR] = $0 }
+        /^-?auth[ \t]/ { a = NR }
+        /^-?session[ \t]/ { s = NR }
+        END {
+            if (!a || !s) exit 1
+            for (i = 1; i <= NR; i++) {
+                print line[i]
+                if (i == a) { print mark; print "-auth       optional    pam_oo7.so" }
+                if (i == s) { print mark; print "-session    optional    pam_oo7.so auto_start" }
+            }
+        }' "$1"
+}
+
+# install_pam <name> <content>: put <content> in /etc/pam.d/<name> if it differs.
+install_pam() {
+    local file="/etc/pam.d/$1" tmp
+    [ -f "$file" ] && [ "$(cat "$file")" = "$2" ] && return 0
+    tmp="$(mktemp)"
+    printf '%s\n' "$2" >"$tmp"
+    info "Change to $file:"
+    if [ -f "$file" ]; then
+        diff -u "$file" "$tmp" | tail -n +3 | sed 's/^/      /'
+    else
+        sed 's/^/      + /' "$tmp"
+    fi
+    [ -f "$file" ] && ! grep -q "dotfiles (chezmoi)" "$file" &&
+        as_root "back up $file" cp -n "$file" "$file.before-oo7"
+    as_root "let the login screen ($1) unlock oo7" install -m 644 "$tmp" "$file"
+    rm -f "$tmp"
+}
+
+oo7_pam() {
+    [ -e /usr/lib/security/pam_oo7.so ] || {
+        warn "oo7's PAM module is missing; install oo7 (chezmoi apply does)"
+        return 0
+    }
+    local dm name vendor current
+    dm="$(systemctl show -P Id display-manager.service 2>/dev/null)"
+    dm="${dm%.service}"
+    case "$dm" in
+        "") warn "no display manager found; run \`unlock\` after logging in"; return 0 ;;
+        gdm) name=gdm-password ;;
+        *) name="$dm" ;;
+    esac
+    vendor="/usr/lib/pam.d/$name"
+    current="/etc/pam.d/$name"
+    say "Login screen unlocks oo7 (PAM: $name)"
+    if [ -f "$current" ] && ! grep -q "^# Copy of $vendor" "$current"; then
+        # Its own file in /etc (GDM's, or edited by hand): add the lines once.
+        if grep -q pam_oo7 "$current"; then
+            info "Already set up in $current."
+        else
+            install_pam "$name" "$(with_oo7 "$current")" || warn "could not change $current"
+        fi
+    elif [ -f "$vendor" ]; then
+        if grep -q pam_oo7 "$vendor"; then
+            info "$vendor has oo7 itself now."
+            [ -f "$current" ] && as_root "remove the copy that is no longer needed" rm "$current"
+        elif content="$(with_oo7 "$vendor")"; then
+            # shellcheck disable=SC2059 # COPY is the format
+            install_pam "$name" "$(printf "$COPY" "$name")
+$content" || warn "could not write $current"
+        else
+            warn "unexpected $vendor; add pam_oo7 by hand (see the oo7 ArchWiki page)"
+        fi
+    else
+        warn "no PAM file for $dm; add pam_oo7 by hand (see the oo7 ArchWiki page)"
+    fi
+    # Keep the keyring password equal to the login password when it changes.
+    if [ -f /etc/pam.d/passwd ] && ! grep -q pam_oo7 /etc/pam.d/passwd; then
+        install_pam passwd "$(cat /etc/pam.d/passwd)
+$MARK
+-password   optional    pam_oo7.so" || warn "could not change /etc/pam.d/passwd"
+    fi
+}
+
+kwallet_off
+[ "$keyring" = oo7 ] && oo7_pam
+exit 0
+{{ end -}}

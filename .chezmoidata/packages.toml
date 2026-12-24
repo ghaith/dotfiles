@@ -15,8 +15,9 @@ base = [
 desktop = [
   "alacritty", "fontconfig", "wl-clipboard", "xclip",
   "ttf-firacode-nerd", "ttf-hack-nerd", "ttf-iosevka-nerd", "ttf-jetbrains-mono-nerd",
-  "gnome-keyring", "libsecret",
+  "libsecret",
 ]
+# Plus the chosen keyring daemon (`keyring` in chezmoi.toml): gnome-keyring or oo7.
 aur = ["herdr-bin"]
 
 # ── Ubuntu, Debian ───────────────────────────────────────────────────

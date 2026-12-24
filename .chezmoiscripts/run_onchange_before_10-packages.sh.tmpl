@@ -5,7 +5,8 @@
 set -uo pipefail
 {{ $host := ne .type "devcontainer" }}
 {{- $desktop := eq .type "desktop" }}
-arch=({{ .packages.arch.base | join " " }}{{ if $desktop }} {{ .packages.arch.desktop | join " " }}{{ end }})
+{{- $keyring := "gnome-keyring" }}{{ if hasKey . "keyring" }}{{ $keyring = .keyring }}{{ end }}
+arch=({{ .packages.arch.base | join " " }}{{ if $desktop }} {{ .packages.arch.desktop | join " " }} {{ $keyring }}{{ end }})
 aur=({{ if $host }}{{ .packages.arch.aur | join " " }}{{ end }})
 apt=({{ .packages.apt.base | join " " }}{{ if $host }} {{ .packages.apt.host | join " " }}{{ end }}{{ if $desktop }} {{ .packages.apt.desktop | join " " }}{{ end }})
 vault={{ .vault | quote }}
@@ -16,6 +17,19 @@ install_arch() {
     # A new container has no package databases yet.
     compgen -G '/var/lib/pacman/sync/*.db' >/dev/null ||
         as_root "download the package lists and update the system" pacman -Syu --noconfirm
+    # oo7 replaces gnome-keyring, unless a package needs gnome-keyring by name
+    # (Proton VPN's keyring library does). Both at once would compete.
+    if [[ " ${arch[*]} " == *" oo7 "* ]] && pacman -Q gnome-keyring >/dev/null 2>&1; then
+        local needs=()
+        for pkg in $(pacman -Qi gnome-keyring | sed -n 's/^Required By *: //p'); do
+            [ "$pkg" = None ] && continue
+            grep -qE '^Depends On.* gnome-keyring([<>= ]|$)' <<<"$(pacman -Qi "$pkg")" && needs+=("$pkg")
+        done
+        if [ "${#needs[@]}" -gt 0 ]; then
+            warn "keeping gnome-keyring instead of oo7: ${needs[*]} need it by name"
+            for pkg in "${!arch[@]}"; do [ "${arch[pkg]}" = oo7 ] && arch[pkg]=gnome-keyring; done
+        fi
+    fi
     mapfile -t missing < <(pacman -T "${arch[@]}")
     for pkg in "${missing[@]}"; do
         if pacman -Si "$pkg" >/dev/null 2>&1; then found+=("$pkg"); else warn "not available: $pkg"; fi
@@ -26,6 +40,16 @@ install_arch() {
             warn "pacman failed; after 'sudo pacman -Syu', run 'chezmoi apply' again"
     else
         info "Nothing to install from the repositories (${#arch[@]} packages checked)."
+    fi
+
+    # pacman lets both be installed, and then either one may get the Secret
+    # Service.
+    if [[ " ${arch[*]} " == *" oo7 "* ]] && pacman -Q oo7 gnome-keyring >/dev/null 2>&1; then
+        if as_root "remove gnome-keyring, which oo7 replaces (pacman asks first)" pacman -R gnome-keyring; then
+            info "Log out and back in: gnome-keyring keeps running until then. At the first unlock, oo7 takes over its keyrings and KWallet's wallets."
+        else
+            warn "both oo7 and gnome-keyring are installed; remove one (pacman -R)"
+        fi
     fi
 
     local helper

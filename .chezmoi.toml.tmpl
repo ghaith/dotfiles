@@ -15,6 +15,14 @@
 {{- else if and $ci (ne $type "devcontainer") (ne .chezmoi.os "windows") }}
 {{-   $vault = promptChoiceOnce . "vault" "SSH key vault" (list "proton" "local" "none") "proton" -}}
 {{- end }}
+{{- /* The Secret Service daemon: gnome-keyring everywhere, or oo7 (COSMIC's,
+       Arch only for now) on desktops that choose it. */ -}}
+{{- $keyring := "gnome-keyring" -}}
+{{- if hasKey . "keyring" }}
+{{-   $keyring = .keyring -}}
+{{- else if and $ci (eq $type "desktop") (lookPath "pacman") }}
+{{-   $keyring = promptChoiceOnce . "keyring" "Keyring daemon" (list "gnome-keyring" "oo7") "gnome-keyring" -}}
+{{- end }}
 {{- $sshVaults := list -}}
 {{- if hasKey . "sshVaults" }}
 {{-   $sshVaults = .sshVaults -}}
@@ -35,6 +43,7 @@ destDir = {{ env "USERPROFILE" | replace "\\" "/" | quote }}
     interactive = {{ $ci }}
     type = {{ $type | quote }}
     vault = {{ $vault | quote }}
+    keyring = {{ $keyring | quote }}
     sshVaults = {{ $sshVaults | toJson }}
 {{- if $ci }}
     name = {{ promptStringOnce . "name" "Git name" | quote }}

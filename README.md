@@ -114,9 +114,11 @@ bash.
 
 ## Keyring
 
-`gnome-keyring` holds the credentials of `sbx`, `gh`, git (HTTPS) and the Proton
-Pass CLI, whatever the desktop. A desktop login unlocks it. After a reboot with
-only an ssh login, unlock it once from any terminal:
+The keyring holds the credentials of `sbx`, `gh`, git (HTTPS) and the Proton Pass
+CLI, whatever the desktop. It is `gnome-keyring`, or on Arch desktops that choose
+it at `chezmoi init`, `oo7` (`keyring` in `~/.config/chezmoi/chezmoi.toml`). A
+desktop login unlocks it. After a reboot with only an ssh login, unlock it once
+from any terminal:
 
 ```bash
 unlock          # asks for the keyring password (your login password), loads SSH keys
@@ -125,6 +127,20 @@ unlock --check  # prints locked or unlocked
 
 `sbx` does this by itself when the keyring is locked. Lingering is enabled, so
 the keyring stays unlocked after logout, until the next reboot.
+
+On KDE, KWallet is switched off (`~/.config/kwalletrc`), since it would compete for
+the same job. NetworkManager keeps Wi-Fi passwords itself when a network is set to
+"All users may connect".
+
+Switching to `oo7`:
+- `chezmoi apply` installs it, removes `gnome-keyring` after asking, and adds
+  `pam_oo7` to the login screen's PAM file (a copy in `/etc/pam.d`, kept in step
+  with the original). It keeps `gnome-keyring` where a package needs it by name,
+  such as Proton VPN.
+- Log out and back in. The first unlock moves gnome-keyring's keyrings and
+  KWallet's wallets into oo7, where they have the login password.
+- `unlock` refuses an empty oo7 keyring: oo7 cannot check a password against it,
+  so a typo would become the password. Log in at the desktop instead.
 
 On Ubuntu and Debian, git only uses the keyring once `git-credential-libsecret`
 is built from `/usr/share/doc/git/contrib/credential/libsecret` and installed in
